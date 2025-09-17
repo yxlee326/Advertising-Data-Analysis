@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>李雅瑄的商业化数据分析小工具</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/papaparse@5.3.2/papaparse.min.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.14.0.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+            color: #1f2937;
+        }
+        .container {
+            max-width: 1200px;
+        }
+        .card {
+            background-color: white;
+            border-radius: 1rem;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        canvas {
+            border-radius: 1rem;
+        }
+    </style>
+</head>
+<body class="p-8">
+    <div class="container mx-auto space-y-8">
+        <header class="text-center mb-10">
+            <h1 class="text-4xl font-bold text-gray-800">李雅瑄的商业化数据分析小工具</h1>
+            <p class="mt-2 text-lg text-gray-500">一个基于数据驱动的策略优化演示</p>
+        </header>
+
+        <!-- Upload and control section -->
+        <div class="flex flex-col md:flex-row items-center justify-between p-6 card">
+            <div class="flex-grow">
+                <p class="text-lg font-semibold text-gray-700">请上传您的广告数据（支持CSV格式）</p>
+                <p class="text-sm text-gray-500">
+                    <span id="data-status">当前正在使用内置的8543条示例数据进行分析。</span>
+                </p>
+            </div>
+            <div class="mt-4 md:mt-0 flex items-center space-x-4">
+                <label for="file-upload" class="cursor-pointer bg-[#FE2C55] hover:bg-[#D92B54] text-white font-semibold py-2 px-6 rounded-full transition-colors duration-300">
+                    上传文件
+                    <input type="file" id="file-upload" class="hidden" accept=".csv">
+                </label>
+                <button id="download-button" class="bg-[#FF9C36] hover:bg-[#E58A2F] text-white font-semibold py-2 px-6 rounded-full transition-colors duration-300">
+                    下载示例数据
+                </button>
+                <button id="reset-button" class="bg-gray-200 hover:bg-gray-300 text-gray-800 font-semibold py-2 px-6 rounded-full transition-colors duration-300">
+                    重置数据
+                </button>
+            </div>
+        </div>
+
+        <div id="loading" class="hidden text-center text-gray-600 mt-8">
+            <div class="animate-spin rounded-full h-12 w-12 border-4 border-t-4 border-gray-400 border-t-[#FE2C55] mx-auto"></div>
+            <p class="mt-2 text-lg">正在分析数据，请稍候...</p>
+        </div>
+
+        <!-- Analysis Sections -->
+        <div id="analysis-container" class="space-y-8">
+            <!-- Core Data Overview -->
+            <div class="p-6 card">
+                <h2 class="text-2xl font-bold text-gray-700 mb-4">核心数据总览</h2>
+                <div id="summary-cards" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <!-- Cards will be injected here -->
+                </div>
+            </div>
+
+            <!-- User Profile and Funnel Analysis -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <!-- User Profile Insight -->
+                <div class="p-6 card">
+                    <h2 class="text-2xl font-bold text-gray-700 mb-4">用户画像洞察</h2>
+                    <p id="user-profile-text" class="text-gray-600 mb-4"></p>
+                    <div class="w-full flex-grow flex flex-col justify-center items-center">
+                         <div id="scatterplot-container" class="w-full h-64 bg-gray-100 rounded-lg"></div>
+                    </div>
+                    <div id="heatmap-container" class="w-full h-64 bg-gray-100 rounded-lg mt-4"></div>
+                </div>
+
+                <!-- Ad Funnel Analysis -->
+                <div class="p-6 card">
+                    <h2 class="text-2xl font-bold text-gray-700 mb-4">广告漏斗分析</h2>
+                    <div class="h-64 flex justify-center items-center p-4">
+                        <canvas id="funnel-chart" class="h-full w-full"></canvas>
+                    </div>
+                    <p id="funnel-analysis-text" class="text-gray-600 mt-4"></p>
+                </div>
+            </div>
+
+            <!-- Optimization Suggestions -->
+            <div class="p-6 card">
+                <h2 class="2xl font-bold text-gray-700 mb-4">广告策略优化建议</h2>
+                <p id="optimization-intro" class="text-gray-600 mb-4">根据您的数据分析，我们提供了以下几种策略优化建议，并模拟了它们的胜算（满分100%），以帮助您做出决策。</p>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead>
+                            <tr class="bg-gray-50">
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">建议类型</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">具体建议</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">胜算</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">洞察</th>
+                            </tr>
+                        </thead>
+                        <tbody id="suggestions-table" class="bg-white divide-y divide-gray-200">
+                            <!-- Suggestions will be injected here -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // Global variables
+            const NUM_RECORDS = 8543;
+            let currentData = [];
+            let myFunnelChart;
+            let animationFrameId = null;
+
+            // DOM elements
+            const loadingIndicator = document.getElementById('loading');
+            const analysisContainer = document.getElementById('analysis-container');
+            const dataStatusSpan = document.getElementById('data-status');
+            const fileInput = document.getElementById('file-upload');
+            const resetButton = document.getElementById('reset-button');
+            const downloadButton = document.getElementById('download-button');
+            const summaryCards = document.getElementById('summary-cards');
+            const userProfileText = document.getElementById('user-profile-text');
+            const funnelAnalysisText = document.getElementById('funnel-analysis-text');
+            const suggestionsTable = document.getElementById('suggestions-table');
+            const scatterplotContainer = document.getElementById('scatterplot-container');
+            
+            Chart.register(ChartDataLabels);
+
+            // Data generation functions
+            function generateRandomData(numRecords) {
+                const regions = ['华北', '华东', '华南', '华中', '东北', '西南', '西北'];
+                const ageGroups = ['18-24', '25-34', '35-44', '45+'];
+                const genders = ['男', '女'];
+                const contentCategories = ['美食', '美妆', '游戏', '教育', '运动', '汽车', '母婴'];
+                const biddingModels = ['OCPM', 'CPC', 'CPM'];
+
+                const data = [];
+                for (let i = 0; i < numRecords; i++) {
+                    const impressionBase = Math.floor(Math.random() * 5000) + 100;
+                    const region = regions[Math.floor(Math.random() * regions.length)];
+                    const contentCategory = contentCategories[Math.floor(Math.random() * contentCategories.length)];
+                    
+                    let ctrMean, cvrMean, adSpendModifier;
+
+                    if ((region === '华东' && contentCategory === '美妆') || (region === '华北' && contentCategory === '游戏')) {
+                        ctrMean = 0.07 + (Math.random() * 0.03 - 0.015);
+                        cvrMean = 0.15 + (Math.random() * 0.05 - 0.025);
+                        adSpendModifier = 0.8 + (Math.random() * 0.2 - 0.1);
+                    } else if (region === '西南' && contentCategory === '运动') {
+                        ctrMean = 0.05 + (Math.random() * 0.02 - 0.01);
+                        cvrMean = 0.10 + (Math.random() * 0.04 - 0.02);
+                        adSpendModifier = 0.9 + (Math.random() * 0.1 - 0.05);
+                    } else {
+                        ctrMean = 0.04 + (Math.random() * 0.02 - 0.01);
+                        cvrMean = 0.08 + (Math.random() * 0.03 - 0.015);
+                        adSpendModifier = 1.0 + (Math.random() * 0.3 - 0.15);
+                    }
+
+                    const impressions = impressionBase;
+                    const ctr = Math.max(0, Math.min(1, ctrMean)) * 100;
+                    const clicks = Math.floor(impressions * (ctr / 100));
+                    const cvr = Math.max(0, Math.min(1, cvrMean)) * 100;
+                    const conversions = Math.floor(clicks * (cvr / 100));
+                    const ad_spend = clicks > 0 ? clicks * (Math.random() * 2 * adSpendModifier + 0.5 * adSpendModifier) : 0;
+                    const cpc = clicks > 0 ? ad_spend / clicks : 0;
+                    const cpa = conversions > 0 ? ad_spend / conversions : Infinity;
+                    const roas = (conversions > 0) ? (conversions * 10) / ad_spend : 0;
+
+                    data.push({
+                        date: `2023-11-${String(Math.floor(Math.random() * 30) + 1).padStart(2, '0')}`,
+                        user_id: `user_${i}`,
+                        region: region,
+                        age_group: ageGroups[Math.floor(Math.random() * ageGroups.length)],
+                        gender: genders[Math.floor(Math.random() * genders.length)],
+                        content_category: contentCategory,
+                        bidding_model: biddingModels[Math.floor(Math.random() * biddingModels.length)],
+                        impressions: impressions,
+                        clicks: clicks,
+                        conversions: conversions,
+                        ad_spend: ad_spend.toFixed(2),
+                        ctr: ctr.toFixed(2),
+                        cvr: cvr.toFixed(2),
+                        cpc: cpc.toFixed(2),
+                        cpa: cpa.toFixed(2),
+                        roas: roas.toFixed(2),
+                    });
+                }
+                return data;
+            }
+
+            // Analysis and rendering functions
+            function analyzeAndRender(data) {
+                loadingIndicator.classList.remove('hidden');
+                analysisContainer.classList.add('hidden');
+
+                if (animationFrameId) {
+                    cancelAnimationFrame(animationFrameId);
+                }
+
+                // Simulate a delay to show loading indicator
+                setTimeout(() => {
+                    // 1. Core Data Overview
+                    const totalImpressions = data.reduce((sum, d) => sum + parseInt(d.impressions), 0);
+                    const totalClicks = data.reduce((sum, d) => sum + parseInt(d.clicks), 0);
+                    const totalConversions = data.reduce((sum, d) => sum + parseInt(d.conversions), 0);
+                    const totalAdSpend = data.reduce((sum, d) => sum + parseFloat(d.ad_spend), 0);
+                    const avgCTR = (totalClicks / totalImpressions) * 100;
+                    const avgCVR = (totalConversions / totalClicks) * 100;
+                    const avgROAS = (totalConversions * 10) / totalAdSpend;
+
+                    const summaryData = [
+                        { label: '总花费', value: `¥${totalAdSpend.toFixed(2)}`, icon: '💰' },
+                        { label: '总转化数', value: `${totalConversions}`, icon: '📈' },
+                        { label: '平均CVR', value: `${avgCVR.toFixed(2)}%`, icon: '🎯' },
+                        { label: '平均ROAS', value: `${avgROAS.toFixed(2)}`, icon: '🚀' },
+                    ];
+                    summaryCards.innerHTML = summaryData.map(item => `
+                        <div class="p-4 card flex items-center space-x-4">
+                            <div class="text-3xl">${item.icon}</div>
+                            <div>
+                                <h3 class="text-2xl font-bold text-gray-800">${item.value}</h3>
+                                <p class="text-sm text-gray-500">${item.label}</p>
+                            </div>
+                        </div>
+                    `).join('');
+
+                    // 2. User Profile Insights
+                    const regionCounts = {};
+                    const contentCounts = {};
+                    const ageGroupCounts = {};
+                    data.forEach(d => {
+                        regionCounts[d.region] = (regionCounts[d.region] || 0) + 1;
+                        contentCounts[d.content_category] = (contentCounts[d.content_category] || 0) + 1;
+                        ageGroupCounts[d.age_group] = (ageGroupCounts[d.age_group] || 0) + 1;
+                    });
+                    const topRegion = Object.keys(regionCounts).sort((a, b) => regionCounts[b] - regionCounts[a])[0];
+                    const topContent = Object.keys(contentCounts).sort((a, b) => contentCounts[b] - contentCounts[a])[0];
+                    const topAgeGroup = Object.keys(ageGroupCounts).sort((a, b) => ageGroupCounts[b] - ageGroupCounts[a])[0];
+
+                    userProfileText.textContent = `我们的核心用户主要集中在${topRegion}地区，年龄段为${topAgeGroup}，他们对${topContent}类内容表现出最高的兴趣和互动度。`;
+
+                    // Scatter plot (Content Category vs. ROI)
+                    const contentColors = ['#FE2C55', '#FF9C36', '#FEEA36', '#C7D1D9', '#38b2ac', '#ed8936', '#9f7aea'];
+                    const contentCategoryList = [...new Set(data.map(d => d.content_category))];
+                    const traces = contentCategoryList.map((category, index) => {
+                        const filteredData = data.filter(d => d.content_category === category);
+                        const x = filteredData.map(d => parseFloat(d.cvr));
+                        const y = filteredData.map(d => parseFloat(d.roas));
+                        return {
+                            x: x,
+                            y: y,
+                            mode: 'markers',
+                            type: 'scatter',
+                            name: category,
+                            marker: {
+                                size: 8,
+                                color: contentColors[index % contentColors.length],
+                                opacity: 0.7
+                            },
+                            hoverinfo: 'text',
+                            text: filteredData.map(d => `内容类别: ${d.content_category}<br>转化率: ${d.cvr}%<br>ROAS: ${d.roas}`)
+                        };
+                    });
+
+                    const scatterplotLayout = {
+                        title: '内容类别与转化率及广告花费回报（ROAS）关系',
+                        xaxis: {
+                            title: '转化率（CVR %）',
+                            showgrid: true,
+                            zeroline: false
+                        },
+                        yaxis: {
+                            title: '广告回报率（ROAS）',
+                            showgrid: true,
+                            zeroline: false
+                        },
+                        hovermode: 'closest',
+                        font: { family: 'Inter' },
+                        height: 256,
+                        margin: { t: 50, b: 50, l: 50, r: 50 },
+                        legend: {
+                            x: 1,
+                            y: 1,
+                            xanchor: 'left',
+                            yanchor: 'top',
+                            traceorder: 'normal',
+                            bgcolor: 'rgba(255, 255, 255, 0.5)',
+                            bordercolor: '#9E9E9E',
+                            borderwidth: 1
+                        },
+                        autosize: true
+                    };
+                    Plotly.newPlot('scatterplot-container', traces, scatterplotLayout);
+
+
+                    // Heatmap (Content Category vs. Region Conversions)
+                    const heatmapData = {};
+                    data.forEach(d => {
+                        if (!heatmapData[d.region]) heatmapData[d.region] = {};
+                        heatmapData[d.region][d.content_category] = (heatmapData[d.region][d.content_category] || 0) + parseInt(d.conversions);
+                    });
+                    const regionsList = [...new Set(data.map(d => d.region))];
+                    const contentsList = [...new Set(data.map(d => d.content_category))];
+                    
+                    const zData = regionsList.map(region => 
+                        contentsList.map(content => heatmapData[region]?.[content] || 0)
+                    );
+
+                    const heatmapTrace = {
+                        z: zData,
+                        x: contentsList,
+                        y: regionsList,
+                        type: 'heatmap',
+                        colorscale: 'YlOrRd'
+                    };
+                    const heatmapLayout = {
+                        title: '内容类别与地域转化热力图',
+                        xaxis: { title: '内容类别' },
+                        yaxis: { title: '地域' },
+                        font: { family: 'Inter' },
+                        height: 256,
+                        margin: { t: 50, b: 50, l: 50, r: 50 },
+                        autosize: true
+                    };
+                    Plotly.newPlot('heatmap-container', [heatmapTrace], heatmapLayout);
+
+                    // 3. Ad Funnel Analysis
+                    const funnelLabels = ['曝光', '点击', '转化'];
+                    const funnelData = [totalImpressions, totalClicks, totalConversions];
+                    const funnelCanvas = document.getElementById('funnel-chart');
+                    
+                    if (myFunnelChart) {
+                        myFunnelChart.destroy();
+                    }
+                    
+                    myFunnelChart = new Chart(funnelCanvas, {
+                        type: 'bar',
+                        data: {
+                            labels: funnelLabels,
+                            datasets: [{
+                                label: '流量',
+                                data: funnelData,
+                                backgroundColor: ['#FE2C55', '#FF9C36', '#FEEA36'],
+                                borderColor: ['#FE2C55', '#FF9C36', '#FEEA36'],
+                                borderWidth: 1
+                            }]
+                        },
+                        options: {
+                            indexAxis: 'y',
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                legend: {
+                                    display: false
+                                },
+                                title: {
+                                    display: true,
+                                    text: '广告投放漏斗',
+                                    font: { family: 'Inter', size: 16, weight: 'bold' }
+                                },
+                                datalabels: {
+                                    anchor: 'end',
+                                    align: 'end',
+                                    offset: 4,
+                                    color: '#1f2937',
+                                    font: {
+                                        weight: 'bold'
+                                    },
+                                    formatter: (value) => value.toLocaleString()
+                                }
+                            },
+                            scales: {
+                                x: {
+                                    display: false
+                                },
+                                y: {
+                                    beginAtZero: true
+                                }
+                            }
+                        }
+                    });
+
+                    // Funnel analysis text
+                    const clickDropoff = (1 - totalClicks / totalImpressions) * 100;
+                    const conversionDropoff = (1 - totalConversions / totalClicks) * 100;
+                    let funnelAnalysisTextContent = `从曝光到点击的流失率为 ${clickDropoff.toFixed(2)}%，从点击到转化的流失率为 ${conversionDropoff.toFixed(2)}%。`;
+                    if (clickDropoff > 90) {
+                        funnelAnalysisTextContent += '曝光到点击的流失率过高，可能需要优化广告创意和文案，提升吸引力。';
+                    }
+                    if (conversionDropoff > 80) {
+                        funnelAnalysisTextContent += '点击到转化的流失率较高，建议检查落地页加载速度、设计和表单流程，减少用户跳出。';
+                    }
+                    funnelAnalysisText.textContent = funnelAnalysisTextContent;
+
+                    // 4. Optimization Suggestions
+                    const suggestions = [
+                        {
+                            type: '投放预算调整',
+                            advice: '由于您的广告ROAS较高，建议您增加投放预算，以获取更多的优质流量。',
+                            metric: avgROAS,
+                            weight: 0.3, // Weight for win rate calculation
+                            threshold: 1.5 // Trigger threshold
+                        },
+                        {
+                            type: '广告创意优化',
+                            advice: '您的广告点击率（CTR）低于行业平均水平，建议更换广告素材或优化文案，以提高用户的点击意愿。',
+                            metric: avgCTR,
+                            weight: 0.2,
+                            threshold: 3
+                        },
+                        {
+                            type: '落地页优化',
+                            advice: '点击到转化的流失率较高，您的落地页可能存在问题。建议您优化落地页设计、加载速度和CTA（行动号召）。',
+                            metric: avgCVR,
+                            weight: 0.25,
+                            threshold: 10
+                        },
+                        {
+                            type: '受众范围调整',
+                            advice: `根据用户画像洞察，${topRegion}地区的${topContent}内容表现最好。建议您将受众范围聚焦在这些高价值用户群体，并排除表现不佳的用户。`,
+                            metric: (data.filter(d => d.region === topRegion && d.content_category === topContent).reduce((s,d) => s + parseInt(d.conversions), 0) / data.reduce((s,d) => s+parseInt(d.conversions),0)) > 0.5 ? 1 : 0.5,
+                            weight: 0.15,
+                            threshold: 0.5
+                        }
+                    ];
+
+                    const calculateWinRate = (suggestion) => {
+                        let score = 0;
+                        if (suggestion.type === '投放预算调整') {
+                            score = Math.min(1, suggestion.metric / suggestion.threshold);
+                        } else if (suggestion.type === '广告创意优化') {
+                            score = Math.min(1, suggestion.threshold / suggestion.metric);
+                        } else if (suggestion.type === '落地页优化') {
+                            score = Math.min(1, suggestion.threshold / suggestion.metric);
+                        } else if (suggestion.type === '受众范围调整') {
+                            score = suggestion.metric;
+                        }
+                        return (score * 100).toFixed(2);
+                    };
+
+                    suggestionsTable.innerHTML = suggestions.map(s => `
+                        <tr>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${s.type}</td>
+                            <td class="px-6 py-4 whitespace-normal text-sm text-gray-500">${s.advice}</td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${calculateWinRate(s)}%</td>
+                            <td class="px-6 py-4 whitespace-normal text-sm text-gray-500">${s.type === '投放预算调整' ? '您的ROAS表现优秀，值得投入更多预算。' : s.type === '广告创意优化' ? '您的CTR偏低，创意亟需优化。' : s.type === '落地页优化' ? '您的CVR表现较弱，落地页有待提高。' : '用户画像分析显示，存在高价值人群。'}</td>
+                        </tr>
+                    `).join('');
+
+                    loadingIndicator.classList.add('hidden');
+                    analysisContainer.classList.remove('hidden');
+
+                }, 100);
+            }
+
+            // Event listeners
+            fileInput.addEventListener('change', (event) => {
+                const file = event.target.files[0];
+                if (file) {
+                    Papa.parse(file, {
+                        header: true,
+                        complete: function(results) {
+                            currentData = results.data.filter(d => d.impressions > 0); // 过滤无效数据
+                            dataStatusSpan.textContent = `已成功上传并分析 ${currentData.length} 条数据。`;
+                            analyzeAndRender(currentData);
+                        },
+                        error: function(err) {
+                            alert('文件解析失败，请确保格式正确。');
+                        }
+                    });
+                }
+            });
+
+            downloadButton.addEventListener('click', () => {
+                const dataToDownload = Papa.unparse(generateRandomData(NUM_RECORDS));
+                // Add UTF-8 BOM to fix garbled characters
+                const bom = "\ufeff";
+                const blob = new Blob([bom + dataToDownload], { type: 'text/csv;charset=utf-8;' });
+                const link = document.createElement('a');
+                if (link.download !== undefined) {
+                    const url = URL.createObjectURL(blob);
+                    link.setAttribute('href', url);
+                    link.setAttribute('download', '示例数据.csv');
+                    link.style.visibility = 'hidden';
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                }
+            });
+
+            resetButton.addEventListener('click', () => {
+                dataStatusSpan.textContent = '当前正在使用内置的8543条示例数据进行分析。';
+                currentData = generateRandomData(NUM_RECORDS);
+                analyzeAndRender(currentData);
+            });
+
+            // Initial load
+            window.onload = function() {
+                currentData = generateRandomData(NUM_RECORDS);
+                analyzeAndRender(currentData);
+            };
+        });
+    </script>
+</body>
+</html>
